@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Telegram Export to CSV Converter</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+      }
+
+      .header {
+        background: #2c3e50;
+        color: white;
+        padding: 30px;
+        text-align: center;
+      }
+
+      .header h1 {
+        font-size: 2.2em;
+        margin-bottom: 10px;
+      }
+
+      .header p {
+        opacity: 0.9;
+        font-size: 1.1em;
+      }
+
+      .content {
+        padding: 40px;
+      }
+
+      .upload-section {
+        border: 3px dashed #e1e8ed;
+        border-radius: 8px;
+        padding: 40px;
+        text-align: center;
+        margin-bottom: 30px;
+        transition: all 0.3s ease;
+      }
+
+      .upload-section:hover {
+        border-color: #667eea;
+        background: #f8f9fa;
+      }
+
+      .upload-section.dragover {
+        border-color: #667eea;
+        background: #e3f2fd;
+      }
+
+      .file-input {
+        display: none;
+      }
+
+      .upload-btn {
+        background: #667eea;
+        color: white;
+        border: none;
+        padding: 15px 30px;
+        border-radius: 6px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: background 0.3s ease;
+        margin-top: 10px;
+      }
+
+      .upload-btn:hover {
+        background: #5a6fd8;
+      }
+
+      .file-info {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+        display: none;
+      }
+
+      .preview-section {
+        margin-top: 30px;
+        display: none;
+      }
+
+      .preview-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        border-radius: 6px;
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      }
+
+      .preview-table th,
+      .preview-table td {
+        padding: 12px;
+        text-align: left;
+        border-bottom: 1px solid #e1e8ed;
+      }
+
+      .preview-table th {
+        background: #f8f9fa;
+        font-weight: 600;
+        color: #2c3e50;
+      }
+
+      .preview-table td {
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .download-btn {
+        background: #27ae60;
+        color: white;
+        border: none;
+        padding: 15px 30px;
+        border-radius: 6px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: background 0.3s ease;
+        margin-top: 20px;
+        width: 100%;
+      }
+
+      .download-btn:hover {
+        background: #229954;
+      }
+
+      .download-btn:disabled {
+        background: #bdc3c7;
+        cursor: not-allowed;
+      }
+
+      .stats {
+        display: flex;
+        justify-content: space-around;
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+      }
+
+      .stat-item {
+        text-align: center;
+      }
+
+      .stat-number {
+        font-size: 1.8em;
+        font-weight: bold;
+        color: #2c3e50;
+      }
+
+      .stat-label {
+        color: #7f8c8d;
+        margin-top: 5px;
+      }
+
+      .loading {
+        text-align: center;
+        padding: 20px;
+        display: none;
+      }
+
+      .spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #667eea;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 10px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .error {
+        background: #e74c3c;
+        color: white;
+        padding: 15px;
+        border-radius: 6px;
+        margin-bottom: 20px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>📱 Telegram Export Converter</h1>
+        <p>Convert your Telegram export JSON to CSV format</p>
+      </div>
+
+      <div class="content">
+        <div class="upload-section" id="uploadSection">
+          <h3>📂 Select or Drop Your Telegram Export File</h3>
+          <p>
+            Choose your exported Telegram JSON file (usually named result.json
+            or tg-export.json)
+          </p>
+          <input type="file" id="fileInput" class="file-input" accept=".json" />
+          <button
+            class="upload-btn"
+            onclick="document.getElementById('fileInput').click()"
+          >
+            Choose File
+          </button>
+        </div>
+
+        <div class="error" id="errorMsg"></div>
+
+        <div class="file-info" id="fileInfo">
+          <h4>📄 File Information</h4>
+          <p id="fileName"></p>
+          <p id="fileSize"></p>
+        </div>
+
+        <div class="loading" id="loading">
+          <div class="spinner"></div>
+          <p>Processing your Telegram export...</p>
+        </div>
+
+        <div class="stats" id="stats" style="display: none">
+          <div class="stat-item">
+            <div class="stat-number" id="totalMessages">0</div>
+            <div class="stat-label">Total Messages</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" id="regularMessages">0</div>
+            <div class="stat-label">Regular Messages</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" id="serviceMessages">0</div>
+            <div class="stat-label">Service Messages</div>
+          </div>
+        </div>
+
+        <div class="preview-section" id="previewSection">
+          <h3>📋 Preview (First 10 rows)</h3>
+          <div style="overflow-x: auto">
+            <table class="preview-table" id="previewTable">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Type</th>
+                  <th>Date</th>
+                  <th>From</th>
+                  <th>Text</th>
+                  <th>Reply To</th>
+                </tr>
+              </thead>
+              <tbody id="previewBody"></tbody>
+            </table>
+          </div>
+
+          <button class="download-btn" id="downloadBtn" disabled>
+            💾 Download CSV File
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let parsedData = null;
+      let csvContent = null;
+
+      // File handling
+      document
+        .getElementById("fileInput")
+        .addEventListener("change", handleFile);
+
+      // Drag and drop
+      const uploadSection = document.getElementById("uploadSection");
+      uploadSection.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadSection.classList.add("dragover");
+      });
+
+      uploadSection.addEventListener("dragleave", () => {
+        uploadSection.classList.remove("dragover");
+      });
+
+      uploadSection.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadSection.classList.remove("dragover");
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          handleFile({ target: { files: [files[0]] } });
+        }
+      });
+
+      function handleFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        // Validate file type
+        if (!file.name.toLowerCase().endsWith(".json")) {
+          showError("Please select a JSON file");
+          return;
+        }
+
+        showFileInfo(file);
+        showLoading(true);
+        hideError();
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const jsonData = JSON.parse(e.target.result);
+            processData(jsonData);
+          } catch (error) {
+            showError("Invalid JSON file. Please check your file format.");
+            showLoading(false);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function showFileInfo(file) {
+        document.getElementById("fileName").textContent = `File: ${file.name}`;
+        document.getElementById("fileSize").textContent = `Size: ${(
+          file.size /
+          1024 /
+          1024
+        ).toFixed(2)} MB`;
+        document.getElementById("fileInfo").style.display = "block";
+      }
+
+      function showLoading(show) {
+        document.getElementById("loading").style.display = show
+          ? "block"
+          : "none";
+      }
+
+      function showError(message) {
+        const errorEl = document.getElementById("errorMsg");
+        errorEl.textContent = message;
+        errorEl.style.display = "block";
+      }
+
+      function hideError() {
+        document.getElementById("errorMsg").style.display = "none";
+      }
+
+      function processData(jsonData) {
+        try {
+          if (!jsonData.messages || !Array.isArray(jsonData.messages)) {
+            throw new Error("Invalid Telegram export format");
+          }
+
+          parsedData = parseMessages(jsonData);
+          csvContent = generateCSV(parsedData);
+
+          showStats(parsedData);
+          showPreview(parsedData);
+
+          document.getElementById("downloadBtn").disabled = false;
+          showLoading(false);
+        } catch (error) {
+          showError("Error processing data: " + error.message);
+          showLoading(false);
+        }
+      }
+
+      function parseMessages(jsonData) {
+        const messages = jsonData.messages || [];
+        let totalMessages = 0;
+        let regularMessages = 0;
+        let serviceMessages = 0;
+
+        const parsedMessages = messages.map((msg) => {
+          totalMessages++;
+
+          if (msg.type === "service") {
+            serviceMessages++;
+          } else {
+            regularMessages++;
+          }
+
+          return {
+            id: msg.id || "",
+            type: msg.type || "",
+            date: formatDate(msg.date),
+            from: msg.from || msg.actor || "",
+            text: extractText(msg.text),
+            replyTo: msg.reply_to_message_id || "",
+            action: msg.action || "",
+            members: msg.members ? msg.members.join(", ") : "",
+          };
+        });
+
+        return {
+          messages: parsedMessages,
+          stats: { totalMessages, regularMessages, serviceMessages },
+          chatInfo: {
+            name: jsonData.name || "",
+            type: jsonData.type || "",
+            id: jsonData.id || "",
+          },
+        };
+      }
+
+      function extractText(textData) {
+        if (!textData) return "";
+
+        let result = "";
+        
+        if (typeof textData === "string") {
+          result = textData;
+        } else if (Array.isArray(textData)) {
+          result = textData
+            .map((item) => {
+              if (typeof item === "string") {
+                return item;
+              } else if (item && item.text) {
+                return item.text;
+              }
+              return "";
+            })
+            .join("");
+        }
+
+        // Clean up the text for CSV compatibility
+        return cleanTextForCSV(result);
+      }
+
+      function cleanTextForCSV(text) {
+        if (!text) return "";
+        
+        return text
+          // Replace multiple whitespace/newlines with single space
+          .replace(/\s+/g, ' ')
+          // Trim leading/trailing whitespace
+          .trim()
+          // Remove or replace problematic characters that might break CSV
+          .replace(/[\r\n\t]/g, ' ')
+          // Remove null bytes and other control characters
+          .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '')
+          // Normalize multiple spaces to single space
+          .replace(/  +/g, ' ');
+      }
+
+      function formatDate(dateString) {
+        if (!dateString) return "";
+        try {
+          const date = new Date(dateString);
+          return date.toISOString().slice(0, 19).replace("T", " ");
+        } catch {
+          return dateString;
+        }
+      }
+
+      function generateCSV(data) {
+        const headers = [
+          "ID",
+          "Type",
+          "Date",
+          "From",
+          "Text",
+          "Reply To",
+          "Action",
+          "Members",
+        ];
+        const rows = [headers];
+
+        data.messages.forEach((msg) => {
+          rows.push([
+            msg.id,
+            msg.type,
+            msg.date,
+            msg.from,
+            msg.text,
+            msg.replyTo,
+            msg.action,
+            msg.members,
+          ]);
+        });
+
+        return rows
+          .map((row) =>
+            row
+              .map((field) => {
+                // Escape CSV fields with comprehensive handling
+                let str = String(field || "");
+                
+                // Clean the string first
+                str = cleanTextForCSV(str);
+                
+                // Always quote fields that contain special characters
+                if (
+                  str.includes(",") ||
+                  str.includes('"') ||
+                  str.includes("\n") ||
+                  str.includes("\r") ||
+                  str.includes("\t") ||
+                  str.trim() !== str || // has leading/trailing whitespace
+                  str.includes(";") || // semicolons can be problematic
+                  /^[0-9]+$/.test(str) // quote numeric-looking strings to preserve formatting
+                ) {
+                  return '"' + str.replace(/"/g, '""') + '"';
+                }
+                return str;
+              })
+              .join(",")
+          )
+          .join("\n");
+      }
+
+      function showStats(data) {
+        document.getElementById("totalMessages").textContent =
+          data.stats.totalMessages;
+        document.getElementById("regularMessages").textContent =
+          data.stats.regularMessages;
+        document.getElementById("serviceMessages").textContent =
+          data.stats.serviceMessages;
+        document.getElementById("stats").style.display = "flex";
+      }
+
+      function showPreview(data) {
+        const previewBody = document.getElementById("previewBody");
+        previewBody.innerHTML = "";
+
+        // Show first 10 messages
+        const previewMessages = data.messages.slice(0, 10);
+
+        previewMessages.forEach((msg) => {
+          const row = document.createElement("tr");
+          row.innerHTML = `
+                    <td>${msg.id}</td>
+                    <td>${msg.type}</td>
+                    <td>${msg.date}</td>
+                    <td>${msg.from}</td>
+                    <td title="${msg.text}">${msg.text.substring(0, 50)}${
+            msg.text.length > 50 ? "..." : ""
+          }</td>
+                    <td>${msg.replyTo}</td>
+                `;
+          previewBody.appendChild(row);
+        });
+
+        document.getElementById("previewSection").style.display = "block";
+      }
+
+      // Download functionality
+      document
+        .getElementById("downloadBtn")
+        .addEventListener("click", function () {
+          if (!csvContent || !parsedData) return;
+
+          const blob = new Blob([csvContent], {
+            type: "text/csv;charset=utf-8;",
+          });
+          const link = document.createElement("a");
+
+          const chatName = parsedData.chatInfo.name || "telegram_export";
+          const fileName = `${chatName.replace(
+            /[^a-z0-9]/gi,
+            "_"
+          )}_messages.csv`;
+
+          link.href = URL.createObjectURL(blob);
+          link.download = fileName;
+          link.style.display = "none";
+
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
+    </script>
+  </body>
+</html>
