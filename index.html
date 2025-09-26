@@ -576,7 +576,11 @@
         .addEventListener("click", function () {
           if (!csvContent || !parsedData) return;
 
-          const blob = new Blob([csvContent], {
+          // Add UTF-8 BOM (Byte Order Mark) to ensure proper encoding in Excel
+          const BOM = "\uFEFF";
+          const csvWithBOM = BOM + csvContent;
+
+          const blob = new Blob([csvWithBOM], {
             type: "text/csv;charset=utf-8;",
           });
           const link = document.createElement("a");
